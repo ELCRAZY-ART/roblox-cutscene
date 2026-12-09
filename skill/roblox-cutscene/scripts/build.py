@@ -38,7 +38,7 @@ if not a.no_polish:      # no stepped poses, moving holds, breathing, spring fol
     print('springs (bones baked, a key on every frame)', [kit.springs(r) for r in rigs])
     kit.handheld(); kit.focus(); kit.look()
 if hasattr(film, 'finish'): film.finish()      # a film can set its own render look last
-for name in ('fxh.py', 'kit.py', 'mesh_vfx.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend
+for name in ('fxh.py', 'kit.py', 'mesh_vfx.py', 'anime_vfx.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend
     t = bpy.data.texts.new(name); t.write(open(os.path.join(HERE, name)).read())
 bpy.context.scene.frame_set(1)
 os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

@@ -23,6 +23,8 @@ That is what makes it fixable: a bad shot is one line to change, not an hour of 
 | `scripts/film_fight_example.py` | A complete 30 s two-player ability fight (sprite effects) - copy its structure |
 | `scripts/film_void_example.py` | An 8 s ability showcase in the 3D mesh style ("Crimson Eclipse") |
 | `scripts/film_elements_example.py` | A 40 s fight in the 3D mesh style with eight different abilities ("Elemental Duel") |
+| `scripts/anime_vfx.py` | The anime look: energy orbs with wisps, branching lightning storms, rays, vortex, nova, drifting shards and bokeh, a per-shot colour grade |
+| `scripts/film_anime_example.py` | A 22 s anime-style fight: golden lightning, a blue barrier, blue pull, red push, red + blue = purple vortex ("Purple") |
 | `scripts/build.py` | Builds the `.blend` headless |
 | `scripts/sheet.py`, `remote.py` | Preview frames (workspace / user's Blender), chunked render |
 | `scripts/sfxlib.py`, `sfx_*_example.py` | Synthesized sound: the builders, and the two example cue lists |
@@ -66,7 +68,7 @@ Copy `film_fight_example.py` to `film_<name>.py` and rewrite its two functions:
 - `build_env()` - sky, sun, ground, set pieces. Keep it simple and dark enough that effects read.
 - `build_film(A, B, ...)` - the storyboard. Work beat by beat, each beat in this order:
   1. **Blocking**: `move(rig, frame, pos, yaw)` and `pose(rig, frame, 'name', **overrides)`. Ground travel
-     gets a cycle (`run`, `walk`); anything knocked back is a thrown body (`toss`, then `getup`). A
+     gets a cycle (`sprint` for a real run, `run`, `walk`); anything knocked back is a thrown body (`toss`, then `getup`). A
      character sliding in one pose or flying in a straight line is what users call "choppy".
   2. **Camera**: `cam(frame, pos, look, lens, cut=True)` for the first key of a shot, a second
      `cam(...)` later so the shot is always moving; `shake(f0, f1, amount)` on hits.
@@ -80,7 +82,9 @@ Roblox (x, y, z) = Blender (-x, z, y).
 cartoon; good for anime impact frames and for effects that must later go into Roblox as images.
 *3D mesh VFX* (`mesh_vfx.py`, see `references/mesh-vfx.md`): glowing geometry, fog and bloom with no
 outlines; this is what people mean by "Blender VFX" and what most reference clips show, and it
-renders several times faster. If the user sends a reference image, match its style; when in doubt
+renders several times faster. *Anime look* (`anime_vfx.py`, see `references/anime-vfx.md`): the mesh style plus core-and-shell energy,
+wisps, lightning storms, rays, bokeh and a colour grade per shot; use it when the references are anime
+key art or fight frames. If the user sends a reference image, match its style; when in doubt
 make a short showcase shot in the mesh style first and show it.
 
 **Sprite effects - reach for the soft ones first.** Spiky star bursts on every hit make all abilities look
@@ -171,6 +175,7 @@ These came from studying a professional Roblox cutscene (`references/lessons-fro
 - `references/camera.md` - shot list, lens choice, cuts, shake, focus, transitions
 - `references/vfx-cookbook.md` - sprite list, effect builders with arguments, full ability recipes
 - `references/mesh-vfx.md` - the 3D mesh style: pieces, the void-sphere recipe, colour and brightness rules
+- `references/anime-vfx.md` - the anime look: what makes it, pieces, ability recipes, brightness rules
 - `references/sound.md` - sound builders, layering, mixing
 - `references/pitfalls.md` - Blender 5.x API traps, transfer limits, speed, things that went wrong before
 - `references/lessons-from-a-pro-cutscene.md` - what the reference cutscene does, shot by shot

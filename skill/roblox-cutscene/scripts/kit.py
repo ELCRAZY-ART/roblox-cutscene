@@ -297,6 +297,34 @@ def run(rig, f0, f1, period=10, lean=30, amp=0.75, arms=0.7, step=2):
              ra=(-0.18, arms * s, -0.7), la=(0.18, -arms * s, -0.7),
              root=(0, 0, -0.16 + 0.16 * abs(c)))
 
+def sprint(rig, f0, f1, period=10, lean=20, stride=0.9, arms=1.0, stance=0.34, bob=0.17, step=1):
+    """A real run, built on the four run poses (contact > down > push > peak):
+    each foot is planted for `stance` of the cycle and sweeps back under the body; the rest of the time it
+    swings forward; there is a moment with both feet off the ground (the peak, the highest point);
+    the body is lowest just after each contact (the down). Shoulders twist against the hips, the body
+    rolls a little over the planted foot, the head steadies itself against all of it, and the arms pump
+    in opposition, reaching their furthest swing at the peak. period = frames per full cycle (two steps).
+    Pair it with move() for the travel: about 2.4 * stride studs per step looks planted."""
+    def leg(u):
+        # angle forward (+) / back (-) of the leg, and how far it is lifted in the swing
+        if u < stance:
+            t = u / stance; return stride * (0.9 - 1.8 * t), 0.0
+        t = (u - stance) / (1 - stance); e = t * t * (3 - 2 * t)
+        return stride * (-0.9 + 1.95 * e - 0.05 * math.sin(math.pi * t)), math.sin(math.pi * t)
+    for f in list(range(f0, f1, step)) + [f1]:
+        ph = ((f - f0) / period) % 1.0
+        aR, liftR = leg(ph); aL, liftL = leg((ph + 0.5) % 1.0)
+        z = -0.1 - bob * math.cos(4 * math.pi * (ph - 0.12))      # low just after contact, high mid-flight
+        tw = 11 * math.cos(math.tau * ph); roll = 3.5 * math.sin(math.tau * (ph - 0.1))      # tw: same sign as run()
+        down = max(0.0, math.cos(4 * math.pi * (ph - 0.12)))
+        arm = arms * math.sin(math.tau * (ph + 0.15))           # arms lag the legs a touch: furthest out at the peak
+        def lv(a, lift, side):
+            return (side, -math.sin(a) * (1 + 0.15 * lift), -math.cos(a) + 0.18 * lift)
+        pose(rig, f, 'idle', torso=(lean + 4 * down, roll, tw), head=(-lean * 0.75 - 3 * down, -roll * 0.6, -tw * 0.7),
+             rl=lv(aR, liftR, -0.05), ll=lv(aL, liftL, 0.05),
+             ra=(-0.22 + 0.12 * max(arm, 0), arm * 0.95, -0.62 + 0.25 * abs(arm)), la=(0.22 - 0.12 * max(-arm, 0), -arm * 0.95, -0.62 + 0.25 * abs(arm)),
+             root=(0, 0, z))
+
 def walk(rig, f0, f1, period=16, step=2):
     """A walk cycle on the spot (about 3 studs per cycle)."""
     run(rig, f0, f1, period=period, lean=5, amp=0.4, arms=0.28, step=step)

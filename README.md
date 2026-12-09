@@ -42,6 +42,13 @@ abilities: fire meteors, a lightning flash-step, a blade storm, a glacier, a whi
 
 ![Elemental Duel](docs/duel.jpg)
 
+**Anime look** - energy orbs with coiling wisps, golden lightning storms, light rays, a purple vortex,
+bokeh and sparkles, and a colour grade that washes each shot in the colour of its attack.
+Clip: [`examples/anime-purple/Purple_720p.mp4`](examples/anime-purple/Purple_720p.mp4) - 22 s: golden lightning, a blue barrier,
+blue pull, red push, and red + blue merged into a purple vortex.
+
+![Purple](docs/anime.jpg)
+
 **Drawn sprites** - layered cartoon shapes (glow, rim, middle, core), recoloured per ability:
 
 ![The effect sprites](docs/sprites.png)

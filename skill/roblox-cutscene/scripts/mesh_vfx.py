@@ -376,3 +376,253 @@ def look(bloom=(0.55, 0.8, 0.55), transform='Standard', contrast='None', exposur
     ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], out.inputs[0])
     try: sc.render.compositor_device = 'GPU'
     except Exception: pass
+
+# ================================================================== more pieces: crystals, blades, pillars, comets, bursts, wind
+def cone_mesh(name, sides=6, jag=0.18, seed=0):
+    """A crystal spike: base radius 1 on the ground, tip at z = 1, slightly irregular."""
+    rng = random.Random(seed); V = [(rng.uniform(-jag, jag) * 0.5, rng.uniform(-jag, jag) * 0.5, 1.0)]
+    for i in range(sides):
+        a = i / sides * math.tau; r = 1.0 + rng.uniform(-jag, jag); V.append((r * math.cos(a), r * math.sin(a), 0.0))
+    F = [(0, 1 + i, 1 + (i + 1) % sides) for i in range(sides)] + [tuple(range(sides, 0, -1))]
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F)
+    return me
+
+def blade_mesh(name, w=0.16, t=0.04, guard=0.22):
+    """A sword of light along +Z, one unit long (tip at z = 1)."""
+    V = [(0, 0, 1.0), (w, 0, guard), (0, t, guard), (-w, 0, guard), (0, -t, guard), (0, 0, 0.0),
+         (w * 1.9, 0, guard), (-w * 1.9, 0, guard), (0, 0, guard + 0.05), (0, 0, guard - 0.05)]
+    F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4), (6, 8, 7), (6, 7, 9)]
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F)
+    return me
+
+def cyl_mesh(name, seg=40, rings=1):
+    """An open tube of radius 1 from z = 0 to z = 1."""
+    V = []; F = []
+    for j in range(rings + 1):
+        for i in range(seg):
+            a = i / seg * math.tau; V.append((math.cos(a), math.sin(a), j / rings))
+    for j in range(rings):
+        for i in range(seg):
+            a = j * seg + i; b = j * seg + (i + 1) % seg; F.append((a, b, b + seg, a + seg))
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F)
+    for p in me.polygons: p.use_smooth = True
+    return me
+
+def helix_mesh(name, turns=2.5, width=0.14, seg=140, flare=0.6, phase=0.0):
+    """A ribbon winding up round the Z axis from z = 0 to z = 1; radius grows from 1 by `flare`."""
+    V = []; F = []
+    for i in range(seg + 1):
+        t = i / seg; a = phase + t * turns * math.tau; r = 1.0 + flare * t; w = width * math.sin(math.pi * t) ** 0.5
+        V.append((r * math.cos(a), r * math.sin(a), t - w)); V.append((r * math.cos(a), r * math.sin(a), t + w))
+    for i in range(seg):
+        F.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F)
+    for p in me.polygons: p.use_smooth = True
+    return me
+
+def arc_mesh(name, span=2.4, w=0.16, seg=40):
+    """A crescent in the XY plane (radius 1): a slash."""
+    V = []; F = []
+    for i in range(seg + 1):
+        t = i / seg; a = -span / 2 + span * t; ww = w * math.sin(math.pi * t)
+        V.append(((1 - ww) * math.cos(a), (1 - ww) * math.sin(a), 0)); V.append(((1 + ww * 0.4) * math.cos(a), (1 + ww * 0.4) * math.sin(a), 0))
+    for i in range(seg):
+        F.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F)
+    return me
+
+def _aim(ob, direction):
+    """Turn an object so its +Z points along a direction."""
+    ob.rotation_euler = Vector(direction).normalized().to_track_quat('Z', 'Y').to_euler()
+
+def spikes(name, pos, f, n=7, spread=1.6, height=(2.0, 4.5), radius=(0.35, 0.7), color=(0.45, 0.85, 1.0), strength=1.15,
+           lean=0.45, stagger=4, hold=10 ** 6, shatter=5, towards=None, seed=0):
+    """Crystals that punch up out of the ground round a point, leaning outward (or along `towards`).
+    They stand until frame f + hold, then drop back in `shatter` frames (pair with burst() for shards)."""
+    rng = random.Random(seed * 131 + 7); made = []
+    mat = glow_mat('VFX_crystal_%g' % strength, strength, hot=0.55, hot_color=(0.9, 0.97, 1.0))
+    for i in range(n):
+        a = rng.uniform(0, math.tau); d = rng.uniform(0.1, 1.0) * spread
+        ob = _link(bpy.data.objects.new('VFX_%s_%d' % (name, i), cone_mesh('VFX_%s_%d' % (name, i), rng.choice((4, 5, 6)), 0.2, seed * 31 + i)))
+        ob.data.materials.append(mat); tint(ob, color, 1.0)
+        ob.location = (pos[0] + math.cos(a) * d, pos[1] + math.sin(a) * d, pos[2] - 0.1)
+        out = Vector((math.cos(a), math.sin(a), 0)) * lean * rng.uniform(0.3, 1.0)
+        if towards is not None: out = out * 0.5 + Vector(towards).normalized() * lean
+        _aim(ob, Vector((out.x, out.y, 1.0)))
+        r = rng.uniform(*radius); h = rng.uniform(*height) * (1.25 if i == 0 else 1.0); fa = f + rng.randint(0, stagger)
+        seq = [(fa - 1, (0, 0, 0), 'CONSTANT'), (fa, (r * 0.6, r * 0.6, 0.05), 'EXPO_OUT'), (fa + 4, (r, r, h * 1.12)), (fa + 8, (r, r, h))]
+        if hold < 10 ** 5:
+            seq += [(f + hold, (r, r, h), 'QUAD_IN'), (f + hold + shatter, (r * 0.2, r * 0.2, 0.0))]
+        m.keys(ob, 'scale', seq); life(ob, fa, f + hold + shatter if hold < 10 ** 5 else 10 ** 6)
+        made.append(ob)
+    return made
+
+def pillar(name, pos, f, radius=2.0, height=60.0, life_=20, color=(1.0, 0.8, 0.4), strength=1.4, rise=3, down=False):
+    """A column of light: a hot core inside a soft sleeve. It slams open, holds, and thins to a line.
+    down=True strikes from the sky; otherwise it erupts from the ground."""
+    made = []
+    for k, (rr, st, sf, a0) in enumerate(((1.0, strength, 1.6, 0.55), (0.45, strength * 1.15, 0.0, 1.0))):
+        ob = _link(bpy.data.objects.new('VFX_%s_%d' % (name, k), cyl_mesh('VFX_%s_%d' % (name, k))))
+        ob.data.materials.append(glow_mat('VFX_pillar_%g_%g' % (st, sf), st, hot=0.7, hot_color=(1.0, 0.96, 0.9), soft=sf))
+        ob.location = pos; tint(ob, color, 0.0); life(ob, f, f + life_)
+        r = radius * rr
+        if down:
+            m.keys(ob, 'location', [(f, (pos[0], pos[1], pos[2] + height), 'EXPO_OUT'), (f + rise, tuple(pos))])
+        m.keys(ob, 'scale', [(f - 1, (0, 0, 0), 'CONSTANT'), (f, (r * 0.3, r * 0.3, height * (1.0 if down else 0.05)), 'EXPO_OUT'), (f + rise, (r * 1.25, r * 1.25, height)),
+                             (f + rise + 3, (r, r, height)), (f + int(life_ * 0.6), (r * 0.8, r * 0.8, height), 'QUAD_IN'), (f + life_, (0.02, 0.02, height))])
+        alpha(ob, [(f - 1, 0.0, 'CONSTANT'), (f, a0), (f + int(life_ * 0.6), a0), (f + life_, 0.0)])
+        made.append(ob)
+    return made
+
+def comet(name, f0, f1, p0, p1, height=6.0, radius=0.7, color=(1.0, 0.45, 0.12), strength=1.5, tail=6, gap=1):
+    """A ball of fire thrown from p0 to p1 on an arc, dragging a tail of smaller balls behind it."""
+    p0 = Vector(p0); p1 = Vector(p1); n = max(f1 - f0, 1); made = []
+    for k in range(tail + 1):
+        ob = _link(bpy.data.objects.new('VFX_%s_%d' % (name, k), sphere_mesh('VFX_%s_%d' % (name, k), 20, 10)))
+        ob.data.materials.append(glow_mat('VFX_comet_%g' % strength, strength, hot=0.8, hot_color=(1.0, 0.92, 0.7), soft=1.2 if k else 0.0))
+        tint(ob, color, 1.0 if k == 0 else 0.7 * (1 - k / (tail + 1))); d = k * gap
+        life(ob, f0 + d, f1 + d)
+        seq = []
+        for f in range(f0, f1 + 1):
+            t = (f - f0) / n; p = p0.lerp(p1, t); p.z += 4 * height * t * (1 - t); seq.append((f + d, tuple(p), 'LINEAR'))
+        m.keys(ob, 'location', seq)
+        r = radius * (1.0 if k == 0 else 0.95 * (1 - k / (tail + 1.5)))
+        m.keys(ob, 'scale', [(f0 + d, (r,) * 3), (f1 + d, (r * 1.1,) * 3)])
+        made.append(ob)
+    return made
+
+def _burst_tree(name, inst, f0, life_, speed, gravity, scale):
+    ng = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    gi = ng.nodes.new('NodeGroupInput'); go = ng.nodes.new('NodeGroupOutput')
+    time = ng.nodes.new('GeometryNodeInputSceneTime').outputs['Frame']
+    rate, size, phase = _attr(ng, 'rate'), _attr(ng, 'size'), _attr(ng, 'phase')
+    dn = ng.nodes.new('GeometryNodeInputNamedAttribute'); dn.data_type = 'FLOAT_VECTOR'; dn.inputs['Name'].default_value = 'dir'
+    tl = _math(ng, 'MINIMUM', _math(ng, 'MAXIMUM', _math(ng, 'SUBTRACT', time, float(f0)), 0.0), float(life_))      # frames since the burst
+    t = _math(ng, 'DIVIDE', tl, float(life_))
+    # distance eases out (air drag): speed * life * (1 - (1 - t)^2) / 2 ... kept simple and stable
+    ease = _math(ng, 'SUBTRACT', 1.0, _math(ng, 'POWER', _math(ng, 'SUBTRACT', 1.0, t), 2.2))
+    dist = _math(ng, 'MULTIPLY', _math(ng, 'MULTIPLY', ease, rate), speed * life_ * 0.45)
+    sc = ng.nodes.new('ShaderNodeVectorMath'); sc.operation = 'SCALE'; ng.links.new(dn.outputs['Attribute'], sc.inputs[0]); ng.links.new(dist, sc.inputs[3])
+    gz = ng.nodes.new('ShaderNodeCombineXYZ'); ng.links.new(_math(ng, 'MULTIPLY', _math(ng, 'MULTIPLY', tl, tl), -0.5 * gravity), gz.inputs['Z'])
+    ad = ng.nodes.new('ShaderNodeVectorMath'); ad.operation = 'ADD'; ng.links.new(sc.outputs[0], ad.inputs[0]); ng.links.new(gz.outputs[0], ad.inputs[1])
+    setp = ng.nodes.new('GeometryNodeSetPosition'); iop = ng.nodes.new('GeometryNodeInstanceOnPoints')
+    oi = ng.nodes.new('GeometryNodeObjectInfo'); oi.inputs['Object'].default_value = inst
+    s = _math(ng, 'MULTIPLY', _math(ng, 'MULTIPLY', _math(ng, 'POWER', _math(ng, 'SUBTRACT', 1.0, t), 0.7), size), scale)
+    cs = ng.nodes.new('ShaderNodeCombineXYZ')
+    for ax in 'XYZ': ng.links.new(s, cs.inputs[ax])
+    rot = ng.nodes.new('ShaderNodeCombineXYZ')
+    ng.links.new(_math(ng, 'ADD', _math(ng, 'MULTIPLY', phase, 19.0), _math(ng, 'MULTIPLY', tl, 0.21)), rot.inputs['X'])
+    ng.links.new(_math(ng, 'ADD', _math(ng, 'MULTIPLY', rate, 7.0), _math(ng, 'MULTIPLY', tl, 0.17)), rot.inputs['Y'])
+    ng.links.new(_math(ng, 'MULTIPLY', phase, 31.0), rot.inputs['Z'])
+    ng.links.new(gi.outputs[0], setp.inputs['Geometry']); ng.links.new(ad.outputs[0], setp.inputs['Offset'])
+    ng.links.new(setp.outputs[0], iop.inputs['Points']); ng.links.new(oi.outputs['Geometry'], iop.inputs['Instance'])
+    ng.links.new(cs.outputs[0], iop.inputs['Scale']); ng.links.new(rot.outputs[0], iop.inputs['Rotation']); ng.links.new(iop.outputs[0], go.inputs[0])
+    return ng
+
+_INST = {}
+def _inst(kind):
+    if kind not in _INST:
+        me = {'star': star_mesh, 'needle': streak_mesh}.get(kind, lambda n: cone_mesh(n, 3, 0.3, 5))('VFX_inst_' + kind)
+        _INST[kind] = bpy.data.objects.new('VFX_inst_' + kind, me)
+    return _INST[kind]
+
+def burst(name, f, pos, n=60, speed=0.9, gravity=0.02, life_=22, size=0.35, color=(1.0, 0.6, 0.3), strength=1.4, up=0.4, aim=None, spread=1.0, kind='star', seed=0):
+    """A spray of sparks or shards thrown from a point at frame f: one object, n pieces (Geometry Nodes).
+    speed in studs per frame, gravity in studs per frame squared. kind: 'star', 'shard' or 'needle'."""
+    rng = np.random.default_rng(seed + 17)
+    D = rng.normal(size=(n, 3)); D[:, 2] += up
+    if aim is not None: D = D * spread + np.array(Vector(aim).normalized()) * 1.6
+    D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9
+    me = bpy.data.meshes.new('VFX_' + name); me.from_pydata([(0.0, 0.0, 0.0)] * n, [], [])
+    a = me.attributes.new('dir', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', D.astype(np.float32).ravel())
+    for attr, lo, hi in (('phase', 0.0, 1.0), ('rate', 0.35, 1.2), ('size', 0.4, 1.3)):
+        b = me.attributes.new(attr, 'FLOAT', 'POINT'); b.data.foreach_set('value', rng.uniform(lo, hi, n).astype(np.float32))
+    mat = glow_mat('VFX_burst_%g' % strength, strength); inst = _inst(kind)
+    if not inst.data.materials: inst.data.materials.append(mat)
+    ob = _link(bpy.data.objects.new('VFX_' + name, me)); ob.location = pos; ob.data.materials.append(mat)
+    md = ob.modifiers.new('burst', 'NODES'); md.node_group = _burst_tree('VFX_%s_tree' % name, inst, f, life_, speed, gravity, size)
+    tint(ob, color, 1.0); life(ob, f, f + life_); alpha(ob, [(f, 1.0), (f + int(life_ * 0.6), 1.0), (f + life_, 0.0)])
+    return ob
+
+def helix(name, pos, radius, height, f0, f1, color=(0.7, 0.95, 1.0), strength=1.1, ribbons=3, spin=14.0, rise=10):
+    """A whirlwind: ribbons of light winding up round a point, turning fast. Returns its parent empty."""
+    root = _link(bpy.data.objects.new('VFX_%s_root' % name, None)); root.location = pos
+    mat = glow_mat('VFX_wind_%g' % strength, strength, hot=0.15, hot_color=(0.9, 0.97, 1.0))
+    for k in range(ribbons):
+        ob = _link(bpy.data.objects.new('VFX_%s_%d' % (name, k), helix_mesh('VFX_%s_%d' % (name, k), 2.2 + 0.5 * k, 0.028 + 0.014 * k, 140, 0.5 + 0.25 * k, k * math.tau / ribbons)))
+        ob.parent = root; ob.data.materials.append(mat); tint(ob, color, 0.0); life(ob, f0, f1)
+        r = radius * (1 - 0.22 * k); sgn = 1 if k % 2 == 0 else 1.25
+        m.keys(ob, 'scale', [(f0 - 1, (0, 0, 0), 'CONSTANT'), (f0, (r * 0.3, r * 0.3, 0.2), 'CUBIC_OUT'), (f0 + rise, (r, r, height)), (f1 - 6, (r * 1.1, r * 1.1, height * 1.05), 'QUAD_IN'), (f1, (r * 1.8, r * 1.8, height * 0.2))])
+        m.keys(ob, 'rotation_euler', [(f0, 0.0, 'LINEAR'), (f1, math.radians(spin * sgn) * (f1 - f0))], index=2)
+        alpha(ob, [(f0 - 1, 0.0, 'CONSTANT'), (f0, 0.0), (f0 + 4, 0.9), (f1 - 5, 0.9), (f1, 0.0)])
+    return root
+
+def slash(name, pos, f, radius=2.2, color=(1.0, 0.9, 0.5), strength=1.5, life_=7, roll=0.0, tilt=(0, 0), sweep=140.0):
+    """A crescent of light that whips round and fades: the arc of a blow. It faces the camera."""
+    root = _link(bpy.data.objects.new('VFX_%s_root' % name, None)); root.location = pos
+    c = root.constraints.new('COPY_ROTATION'); c.target = kit.CAMOBJ
+    ob = _link(bpy.data.objects.new('VFX_' + name, arc_mesh('VFX_' + name))); ob.parent = root
+    ob.data.materials.append(glow_mat('VFX_slash_%g' % strength, strength, hot=0.5, hot_color=(1.0, 1.0, 0.95))); tint(ob, color, 0.0); life(ob, f, f + life_)
+    ob.rotation_euler = (math.radians(tilt[0]), math.radians(tilt[1]), math.radians(roll))
+    m.keys(ob, 'rotation_euler', [(f, math.radians(roll - sweep / 2), 'CUBIC_OUT'), (f + life_, math.radians(roll + sweep / 2))], index=2)
+    m.keys(ob, 'scale', [(f - 1, (0, 0, 0), 'CONSTANT'), (f, (radius * 0.8,) * 3, 'CUBIC_OUT'), (f + life_, (radius * 1.25,) * 3)])
+    alpha(ob, [(f - 1, 0.0, 'CONSTANT'), (f, 1.0), (f + life_ - 3, 0.8), (f + life_, 0.0)])
+    return ob
+
+def blade(name, pos, direction, length=3.0, color=(0.4, 1.0, 0.7), strength=1.4):
+    """A sword of light at pos, pointing along direction. Key its location/rotation/scale yourself."""
+    ob = _link(bpy.data.objects.new('VFX_' + name, blade_mesh('VFX_' + name)))
+    ob.data.materials.append(glow_mat('VFX_blade_%g' % strength, strength, hot=0.6, hot_color=(0.95, 1.0, 0.97)))
+    ob.location = pos; ob.scale = (length,) * 3; _aim(ob, direction); tint(ob, color, 1.0)
+    return ob
+
+def rocks(name, f, pos, n=8, speed=(0.25, 0.6), size=(0.3, 0.9), life_=34, up=1.4, gravity=0.03, glow=None, seed=0):
+    """Chunks thrown up from a point on real arcs, tumbling, landing and lying still. glow=(rgb) makes them embers of that colour."""
+    rng = random.Random(seed * 53 + 3); made = []
+    mat = m._pmat('VFX_rock', (0.05, 0.045, 0.05), 0.8) if glow is None else glow_mat('VFX_rockglow', 1.2, hot=0.4)
+    for i in range(n):
+        me = bpy.data.meshes.new('VFX_%s_%d' % (name, i)); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bm.to_mesh(me); bm.free(); me.materials.append(mat)
+        ob = _link(bpy.data.objects.new('VFX_%s_%d' % (name, i), me)); s = rng.uniform(*size); ob.scale = (s, s * rng.uniform(0.6, 1.2), s * rng.uniform(0.5, 1.0))
+        if glow is not None: tint(ob, glow, 1.0)
+        a = rng.uniform(0, math.tau); v = Vector((math.cos(a), math.sin(a), up * rng.uniform(0.7, 1.3))) * rng.uniform(*speed)
+        seq = []; p0 = Vector(pos); land = None
+        for k in range(0, life_ + 1, 2):
+            p = p0 + v * k + Vector((0, 0, -0.5 * gravity * k * k))
+            if p.z < s * 0.3 and k > 2:
+                p.z = s * 0.3; seq.append((f + k, tuple(p))); land = k; break
+            seq.append((f + k, tuple(p), 'LINEAR'))
+        m.keys(ob, 'location', seq); kk = land or life_
+        m.keys(ob, 'rotation_euler', [(f, (0, 0, 0), 'LINEAR'), (f + kk, (rng.uniform(-6, 6), rng.uniform(-6, 6), rng.uniform(-6, 6)))])
+        for prop in ('hide_render', 'hide_viewport'): m.keys(ob, prop, [(1, True, 'CONSTANT'), (f, False, 'CONSTANT')])
+        made.append(ob)
+    return made
+
+def zap(name, p0, p1, f, life_=5, color=(1.0, 0.9, 0.45), strength=1.6, width=0.22, kinks=7, seed=0):
+    """One stroke of lightning between two points: a jagged ribbon that flashes and thins out."""
+    rng = random.Random(seed * 71 + 5); p0 = Vector(p0); p1 = Vector(p1); d = p1 - p0; L = d.length or 1.0
+    side = d.cross(Vector((0, -1, 0.2))); side = side.normalized() if side.length > 1e-4 else Vector((0, 0, 1))
+    V = []; F = []
+    for k in range(kinks + 1):
+        t = k / kinks; c = p0 + d * t
+        if 0 < k < kinks: c += side * rng.uniform(-1, 1) * L * 0.07 + Vector((0, rng.uniform(-1, 1), 0)) * L * 0.03
+        w = width * (0.25 + math.sin(math.pi * t)) * rng.uniform(0.6, 1.2)
+        V.append(tuple(c - side * w)); V.append(tuple(c + side * w))
+    for k in range(kinks): F.append((2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1))
+    me = bpy.data.meshes.new('VFX_' + name); me.from_pydata(V, [], F)
+    ob = _link(bpy.data.objects.new('VFX_' + name, me)); ob.data.materials.append(glow_mat('VFX_zap_%g' % strength, strength, hot=0.5, hot_color=(1, 1, 1)))
+    tint(ob, color, 0.0); life(ob, f, f + life_)
+    alpha(ob, [(f - 1, 0.0, 'CONSTANT'), (f, 1.0), (f + 2, 0.9), (f + life_, 0.0)])
+    return ob
+
+def held(name, anchor, f0, f1, r0, r1, color, strength=1.4, peak=0.95):
+    """A ball of light that stays on a moving anchor (a hand, a chest) and grows from r0 to r1."""
+    ob = _link(bpy.data.objects.new('VFX_' + name, sphere_mesh('VFX_' + name, 24, 12)))
+    ob.data.materials.append(glow_mat('VFX_held_%g' % strength, strength, hot=0.7, hot_color=(1.0, 0.95, 0.85), soft=1.4))
+    c = ob.constraints.new('COPY_LOCATION'); c.target = anchor; tint(ob, color, 0.0); life(ob, f0, f1)
+    seq = []; k = 0
+    for f in list(range(f0, f1, 4)) + [f1]:
+        t = (f - f0) / max(f1 - f0, 1); r = (r0 + (r1 - r0) * t) * (1.1 if k % 2 else 0.92); seq.append((f, (r, r, r))); k += 1
+    m.keys(ob, 'scale', seq); alpha(ob, [(f0 - 1, 0.0, 'CONSTANT'), (f0, 0.0), (f0 + 5, peak), (f1 - 3, peak), (f1, 0.0)])
+    return ob

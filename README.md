@@ -25,8 +25,8 @@ renders it. That is why a bad shot is quick to fix: change one line, rebuild, re
 2. **Film** - blocking (`move`, `pose`), camera (`cam`, `shake`), effects (`orb`, `beam`, `vortex`,
    `blast`, `sparks`, ...), lights and overlays, beat by beat.
 3. **Motion and polish** - run and walk cycles, bodies thrown on real arcs that tumble, bounce,
-   skid and get up, follow-through and moving holds, breathing, hand-held camera, depth of field,
-   motion blur and bloom.
+   skid and get up, spring follow-through baked as a keyframe on every frame, breathing, hand-held
+   camera, depth of field, motion blur and bloom.
 4. **Render** - in your Blender through the Blender connector, in parts, on a timer, at 60 fps.
 5. **Sound and finish** - a synthesized track locked to the frames, letterbox bars on freeze
    frames and slow motion, black-and-white impact frames, one MP4.
@@ -36,7 +36,11 @@ light rain and sparks from Geometry Nodes, volumetric fog and bloom, with no out
 
 ![3D mesh VFX example](docs/void.jpg)
 
-Full clip: [`examples/crimson-eclipse/CrimsonEclipse_720p.mp4`](examples/crimson-eclipse/CrimsonEclipse_720p.mp4).
+Clips: [`examples/crimson-eclipse/CrimsonEclipse_720p.mp4`](examples/crimson-eclipse/CrimsonEclipse_720p.mp4) (8 s showcase) and
+[`examples/elemental-duel/ElementalDuel_720p.mp4`](examples/elemental-duel/ElementalDuel_720p.mp4) - a 40 second fight with eight
+abilities: fire meteors, a lightning flash-step, a blade storm, a glacier, a whirlwind, magma vents and a sky spear.
+
+![Elemental Duel](docs/duel.jpg)
 
 **Drawn sprites** - layered cartoon shapes (glow, rim, middle, core), recoloured per ability:
 
@@ -102,7 +106,8 @@ skill/roblox-cutscene/
                                sheet.py, post.py, film_fight_example.py, sfx_fight_example.py, ...
   references/                  camera, animation, VFX cookbook, sound, rig import, pitfalls
 examples/fight-film/           the fight film (sprite effects) and its contact sheets
-examples/crimson-eclipse/      the 3D mesh VFX clip
+examples/crimson-eclipse/      the 3D mesh VFX showcase clip
+examples/elemental-duel/       the 40 second 3D mesh VFX fight
 docs/                          images for this page
 ```
 

@@ -60,6 +60,12 @@ side of the body so it does not hide it, and a footstep or thud in the sound tra
   back over 5 frames; and a pose held for 10+ frames keeps creeping a little further the way it was
   already going (a moving hold). This is most of the difference between robotic and alive.
 - `breathe(rig)` - slow noise on torso, head, arms and (slightly) legs, a rise and fall of the hips and a slow weight shift.
+- `springs(rig)` - the last and most important pass. Every bone stops being keyed pose-to-pose and instead
+  *follows* its keyed motion like a mass on a damped spring: arms drag behind a fast move, swing past
+  the pose and settle; the head trails the body. The result is baked as **one keyframe per frame per
+  bone**, and the rig's travel is baked per frame too. This is what answers "add keyframes between
+  every movement" - there is no stretch left that is plain interpolation. Tune with
+  `freq={'Right Arm': 5.5, ...}` (higher = tighter) and `damp=` (1.0 = no overshoot).
 - Motion blur (`look()`) smooths every fast move and every camera shake.
 
 Check poses on a contact sheet from the film camera, not from a free view: a pose only has to read

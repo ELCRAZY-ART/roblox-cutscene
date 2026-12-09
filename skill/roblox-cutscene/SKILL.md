@@ -22,6 +22,7 @@ That is what makes it fixable: a bad shot is one line to change, not an hour of 
 | `scripts/mesh_vfx.py` | 3D mesh VFX: glowing rings, void spheres, lightning shards, Geometry Nodes light rain and sparks, fog, bloom |
 | `scripts/film_fight_example.py` | A complete 30 s two-player ability fight (sprite effects) - copy its structure |
 | `scripts/film_void_example.py` | An 8 s ability showcase in the 3D mesh style ("Crimson Eclipse") |
+| `scripts/film_elements_example.py` | A 40 s fight in the 3D mesh style with eight different abilities ("Elemental Duel") |
 | `scripts/build.py` | Builds the `.blend` headless |
 | `scripts/sheet.py`, `remote.py` | Preview frames (workspace / user's Blender), chunked render |
 | `scripts/sfxlib.py`, `sfx_*_example.py` | Synthesized sound: the builders, and the two example cue lists |
@@ -109,9 +110,10 @@ python scripts/build.py --film film_<name> --assets assets --out out/Film.blend 
 W=480 COLS=4 python scripts/sheet.py -- out/Film.blend out/sheet.jpg 20 80 150 ...
 ```
 
-`build.py` ends with the polish passes (`unstep`, `settle`, `breathe`, `handheld`, `focus`, `look`): no
-stepped poses, follow-through and moving holds, breathing and weight shift, a hand-held drift, depth
-of field from the camera keys, motion blur and bloom. Leave them on.
+`build.py` ends with the polish passes (`unstep`, `settle`, `breathe`, `springs`, `handheld`, `focus`,
+`look`): no stepped poses, moving holds, breathing and weight shift, spring follow-through baked as a
+keyframe on every frame of every bone, a hand-held drift, depth of field from the camera keys, motion
+blur and bloom. Leave them on.
 
 Look at a contact sheet for every beat before going further. The usual problems are a camera
 blocked by a prop, dust or the other fighter; an effect covering the face; a close-up that is too

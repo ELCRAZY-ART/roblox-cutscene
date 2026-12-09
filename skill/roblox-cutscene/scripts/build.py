@@ -32,9 +32,10 @@ for tag in a.rigs.split(','):
     if os.path.exists(os.path.join(a.assets, tag + '_head.mesh')): avatar.dress(r)
     rigs.append(r)
 film.build_film(*rigs)
-if not a.no_polish:      # no stepped poses, follow-through and moving holds, breathing, hand-held camera, focus, motion blur, bloom
-    print('unstepped', [kit.unstep(r) for r in rigs], 'settled', [kit.settle(r) for r in rigs])
+if not a.no_polish:      # no stepped poses, moving holds, breathing, spring follow-through baked on every frame, hand-held camera, focus, blur, bloom
+    print('unstepped', [kit.unstep(r) for r in rigs], 'settled', [kit.settle(r, over=0.05) for r in rigs])
     for i, r in enumerate(rigs): kit.breathe(r, seed=i + 1)
+    print('springs (bones baked, a key on every frame)', [kit.springs(r) for r in rigs])
     kit.handheld(); kit.focus(); kit.look()
 if hasattr(film, 'finish'): film.finish()      # a film can set its own render look last
 for name in ('fxh.py', 'kit.py', 'mesh_vfx.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend

@@ -721,6 +721,48 @@ def settle(rig, bones=('Torso', 'Head', 'Right Arm', 'Left Arm', 'Right Leg', 'L
         for fc in fcs.values(): fc.update()
     return n
 
+def springs(rig, freq=None, damp=None, f0=None, f1=None, sub=4):
+    """Secondary motion, and a keyframe on every frame. Each bone stops being keyed pose-to-pose and
+    instead FOLLOWS its keyed motion like a mass on a damped spring: limbs drag behind a fast move,
+    swing past the pose and settle, and the head trails the body. The result is baked as one key
+    per frame per bone (the travel of the whole rig is baked per frame too), so the motion between
+    any two original poses is fully described and nothing is left to straight interpolation.
+    freq (Hz) is how tightly a part follows, damp how quickly it stops swinging (1 = no overshoot)."""
+    import numpy as np
+    sc = bpy.context.scene; f0 = f0 or sc.frame_start; f1 = f1 or sc.frame_end; fps = sc.render.fps
+    freq = freq or {'Torso': 7.0, 'Head': 5.0, 'Right Arm': 5.5, 'Left Arm': 5.5, 'Right Leg': 9.0, 'Left Leg': 9.0}
+    damp = damp or {'Torso': 0.9, 'Head': 0.62, 'Right Arm': 0.5, 'Left Arm': 0.5, 'Right Leg': 0.85, 'Left Leg': 0.85}
+    frames = list(range(f0, f1 + 1)); n = 0
+    def rekey(fc, vals):
+        for md in list(fc.modifiers): fc.modifiers.remove(md)
+        fc.keyframe_points.clear(); fc.keyframe_points.add(len(frames))
+        co = np.empty(len(frames) * 2, np.float32); co[0::2] = frames; co[1::2] = vals
+        fc.keyframe_points.foreach_set('co', co)
+        for kp in fc.keyframe_points:
+            kp.interpolation = 'BEZIER'; kp.handle_left_type = 'AUTO_CLAMPED'; kp.handle_right_type = 'AUTO_CLAMPED'
+        fc.update()
+    for bname in freq:
+        fcs = _bone_curves(rig.arm, bname)
+        if len(fcs) < 4: continue
+        w = math.tau * freq[bname]; z = damp[bname]; dt = 1.0 / (fps * sub)
+        x = np.array([fcs[c].evaluate(f0) for c in range(4)]); v = np.zeros(4); out = [x / np.linalg.norm(x)]
+        for f in frames[1:]:
+            for s in range(1, sub + 1):
+                t = f - 1 + s / sub; tg = np.array([fcs[c].evaluate(t) for c in range(4)])
+                if float(tg @ x) < 0: tg = -tg
+                v += (w * w * (tg - x) - 2 * z * w * v) * dt; x = x + v * dt
+            x = x / np.linalg.norm(x); out.append(x.copy())
+        out = np.array(out)
+        for c in range(4): rekey(fcs[c], out[:, c])
+        n += 1
+    # the hips and the travel of the whole rig: sampled as they are (noise included), one key per frame
+    for c, fc in _bone_curves(rig.arm, 'HumanoidRootPart', 'location').items():
+        rekey(fc, [fc.evaluate(f) for f in frames])
+    for fc in m.fcurves(rig.arm):
+        if fc.data_path in ('location', 'rotation_euler'):
+            rekey(fc, [fc.evaluate(f) for f in frames])
+    return n
+
 def breathe(rig, strength=0.028, scale=38.0, seed=1):
     """Nobody stands perfectly still: slow noise on the upper body, a small rise and fall of the root."""
     rng = random.Random(seed)

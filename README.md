@@ -31,7 +31,14 @@ renders it. That is why a bad shot is quick to fix: change one line, rebuild, re
 5. **Sound and finish** - a synthesized track locked to the frames, letterbox bars on freeze
    frames and slow motion, black-and-white impact frames, one MP4.
 
-Effects are drawn as layered sprites (glow, rim, middle, core) and recoloured per ability:
+There are two effect styles. **3D mesh VFX** - glowing rings, dark void spheres, jagged lightning,
+light rain and sparks from Geometry Nodes, volumetric fog and bloom, with no outlines:
+
+![3D mesh VFX example](docs/void.jpg)
+
+Full clip: [`examples/crimson-eclipse/CrimsonEclipse_720p.mp4`](examples/crimson-eclipse/CrimsonEclipse_720p.mp4).
+
+**Drawn sprites** - layered cartoon shapes (glow, rim, middle, core), recoloured per ability:
 
 ![The effect sprites](docs/sprites.png)
 
@@ -64,6 +71,7 @@ Claude Code users can instead copy the folder `skill/roblox-cutscene` into `.cla
 - *"Make an anime fight film with my avatar against a dummy: dash, three-hit combo, a beam, slow
   motion on the last punch. 15 seconds, with sound."*
 - *"Remake shot 4 from lower and closer, and make the explosion softer."*
+- *"Make VFX like this reference image, proper Blender VFX, 60 fps, no black lines"* (attach the image).
 
 Say how long, who is in it, what happens and how it ends. Everything else has a default.
 
@@ -93,7 +101,8 @@ skill/roblox-cutscene/
   scripts/                     kit.py (film kit), avatar.py (rig import), build.py, remote.py,
                                sheet.py, post.py, film_fight_example.py, sfx_fight_example.py, ...
   references/                  camera, animation, VFX cookbook, sound, rig import, pitfalls
-examples/fight-film/           the example video and its contact sheets
+examples/fight-film/           the fight film (sprite effects) and its contact sheets
+examples/crimson-eclipse/      the 3D mesh VFX clip
 docs/                          images for this page
 ```
 

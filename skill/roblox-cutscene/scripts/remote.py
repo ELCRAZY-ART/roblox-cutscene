@@ -32,7 +32,7 @@ def sheet(frames, name='sheet.jpg', cols=4, w=640):
     sc = bpy.context.scene; h = w * 9 // 16
     d = os.path.join(os.path.dirname(bpy.data.filepath), 'check'); os.makedirs(d, exist_ok=True)
     keep = (sc.render.resolution_x, sc.render.resolution_y, sc.render.filepath)
-    _still(sc, w, h); sc.render.frame_map_new = 1
+    _still(sc, w, h); sc.render.frame_map_old = 100; sc.render.frame_map_new = 100
     rows = (len(frames) + cols - 1) // cols
     big = np.zeros((rows * h, cols * w, 4), np.float32); big[..., 3] = 1
     tmp = os.path.join(d, '_tmp.jpg')
@@ -53,7 +53,7 @@ def render_start(step=15, res=(1920, 1080), fps=30, folder='chunks', first=None,
     stretch=2 with fps=60 renders every film frame as two output frames (Blender's time stretching):
     the same film, twice as smooth. first/last are then OUTPUT frames (film frame * stretch)."""
     sc = bpy.context.scene
-    sc.render.frame_map_old = 1; sc.render.frame_map_new = stretch
+    sc.render.frame_map_old = 100; sc.render.frame_map_new = 100 * stretch      # Blender's time stretching (100:100 is normal speed)
     if stretch != 1 and last is None: last = sc.frame_end * stretch
     d = os.path.join(os.path.dirname(bpy.data.filepath), folder); os.makedirs(d, exist_ok=True)
     _video(sc, res[0], res[1], fps)
@@ -64,7 +64,7 @@ def render_start(step=15, res=(1920, 1080), fps=30, folder='chunks', first=None,
         st = NS['film_render']; sc = bpy.context.scene
         if st['next'] > st['end']:
             st['finished'] = True; st['secs'] = round(time.time() - st['t0'], 1)
-            sc.frame_start, sc.frame_end = st['range']; sc.render.frame_map_new = 1
+            sc.frame_start, sc.frame_end = st['range']; sc.render.frame_map_old = 100; sc.render.frame_map_new = 100
             return None
         try:
             a = st['next']; b = min(a + st['step'] - 1, st['end'])

@@ -18,11 +18,13 @@ That is what makes it fixable: a bad shot is one line to change, not an hour of 
 | `scripts/fetch_in_blender.py`, `unpack_assets.py` | Download avatar files on the user's PC; make them readable |
 | `scripts/avatar.py` | Roblox `.mesh` reader, clothed R6 body, head and accessories on the rig |
 | `scripts/fxh.py` | Sprite drawing and keyframe helpers (from the roblox-drawn-vfx skill) |
-| `scripts/kit.py` | The film kit: rigs, poses, camera, effects, overlays, polish passes |
-| `scripts/film_fight_example.py` | A complete 30 s two-player ability fight - copy its structure |
+| `scripts/kit.py` | The film kit: rigs, poses, camera, drawn-sprite effects, overlays, polish passes |
+| `scripts/mesh_vfx.py` | 3D mesh VFX: glowing rings, void spheres, lightning shards, Geometry Nodes light rain and sparks, fog, bloom |
+| `scripts/film_fight_example.py` | A complete 30 s two-player ability fight (sprite effects) - copy its structure |
+| `scripts/film_void_example.py` | An 8 s ability showcase in the 3D mesh style ("Crimson Eclipse") |
 | `scripts/build.py` | Builds the `.blend` headless |
 | `scripts/sheet.py`, `remote.py` | Preview frames (workspace / user's Blender), chunked render |
-| `scripts/sfx_fight_example.py` | Synthesized sound track with reusable sound builders |
+| `scripts/sfxlib.py`, `sfx_*_example.py` | Synthesized sound: the builders, and the two example cue lists |
 | `scripts/post.py` | Join parts, cinematic bars, impact frames, add sound |
 | `references/` | Read when you reach that stage (listed at the end) |
 
@@ -73,7 +75,14 @@ Copy `film_fight_example.py` to `film_<name>.py` and rewrite its two functions:
 Axes: 1 unit = 1 stud, Z up. A rig at yaw 0 faces -Y; yaw 90 faces +X; its right side is -X.
 Roblox (x, y, z) = Blender (-x, z, y).
 
-**Effects - reach for the soft ones first.** Spiky star bursts on every hit make all abilities look
+**Two effect styles - pick one per film.** *Drawn sprites* (`kit.py`, table below): flat, layered,
+cartoon; good for anime impact frames and for effects that must later go into Roblox as images.
+*3D mesh VFX* (`mesh_vfx.py`, see `references/mesh-vfx.md`): glowing geometry, fog and bloom with no
+outlines; this is what people mean by "Blender VFX" and what most reference clips show, and it
+renders several times faster. If the user sends a reference image, match its style; when in doubt
+make a short showcase shot in the mesh style first and show it.
+
+**Sprite effects - reach for the soft ones first.** Spiky star bursts on every hit make all abilities look
 the same. Give each ability one shape language:
 
 | Want | Use |
@@ -124,12 +133,14 @@ If Blender stops answering, it is closed or busy: tell the user and carry on wit
 
 ## 5. Sound and finish
 
-- Write the cue list in a copy of `sfx_fight_example.py`: `put(sound, frame, gain, pan)`. Every cue
+- Write the cue list in a copy of `sfx_void_example.py` (it imports the builders from `sfxlib.py`):
+  `put(sound, frame, gain, pan)`. Every cue
   is on a film frame, so it stays in sync. Layer each big moment: a riser into it, the hit, a sub
   drop under it, a tail. Leave a beat of near-silence before the biggest one. See `references/sound.md`.
 - `python scripts/post.py --chunks chunks/ --audio out/sfx.wav --out film.mp4 --fps 60 --stretch 2 --bars 80-90,233-275 --impact 80,263`
   joins the parts, slides letterbox bars in over freeze frames and slow motion, and turns the two
-  frames before each impact into a black-and-white flicker.
+  frames before each impact into a black-and-white flicker. Both are optional: leave `--bars` and
+  `--impact` out when the user wants a clean frame ("no black lines").
 - You cannot hear the result. Say so, and ask the user to listen once.
 
 ## 6. Check and deliver
@@ -157,6 +168,7 @@ These came from studying a professional Roblox cutscene (`references/lessons-fro
 - `references/animation.md` - pose list, writing new poses, timing, follow-through, slow motion and freezes
 - `references/camera.md` - shot list, lens choice, cuts, shake, focus, transitions
 - `references/vfx-cookbook.md` - sprite list, effect builders with arguments, full ability recipes
+- `references/mesh-vfx.md` - the 3D mesh style: pieces, the void-sphere recipe, colour and brightness rules
 - `references/sound.md` - sound builders, layering, mixing
 - `references/pitfalls.md` - Blender 5.x API traps, transfer limits, speed, things that went wrong before
 - `references/lessons-from-a-pro-cutscene.md` - what the reference cutscene does, shot by shot

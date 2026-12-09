@@ -35,7 +35,7 @@
 - 30 fps action with stepped poses reads as choppy. Render 60 fps with time stretching, keep motion blur on.
 - A character travelling in one frozen pose, or holding one pose for seconds, reads as stuck: use `run`/`walk`, `toss`, moving holds.
 - Straight-line knockbacks read as fake: use `toss()` (arc, tumble, bounce, skid) and `getup()`.
-- `sheet()` must render with the time stretch off (it sets `frame_map_new = 1`), or frame numbers shift.
+- `sheet()` must render with the time stretch off (it sets the frame map back to 100:100), or frame numbers shift. The stretch is a ratio: old 100, new 200 doubles the frames; setting only one of the two breaks every key.
 
 ## Honesty
 - You see stills, not motion, and you cannot hear. Say which parts were checked and how.

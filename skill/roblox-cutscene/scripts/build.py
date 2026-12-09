@@ -36,7 +36,8 @@ if not a.no_polish:      # no stepped poses, follow-through and moving holds, br
     print('unstepped', [kit.unstep(r) for r in rigs], 'settled', [kit.settle(r) for r in rigs])
     for i, r in enumerate(rigs): kit.breathe(r, seed=i + 1)
     kit.handheld(); kit.focus(); kit.look()
-for name in ('fxh.py', 'kit.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend
+if hasattr(film, 'finish'): film.finish()      # a film can set its own render look last
+for name in ('fxh.py', 'kit.py', 'mesh_vfx.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend
     t = bpy.data.texts.new(name); t.write(open(os.path.join(HERE, name)).read())
 bpy.context.scene.frame_set(1)
 os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

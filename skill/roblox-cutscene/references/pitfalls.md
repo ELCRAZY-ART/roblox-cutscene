@@ -31,6 +31,12 @@
 - A solid flash of one colour for more than 2-3 frames reads as a glitch. Cut to a wide shot instead.
 - Flat discs as explosions look like stickers: use `blast()` (lumpy ball + glow) or `smoke` sprites.
 
+## Motion complaints ("choppy", "stuck", "not smooth")
+- 30 fps action with stepped poses reads as choppy. Render 60 fps with time stretching, keep motion blur on.
+- A character travelling in one frozen pose, or holding one pose for seconds, reads as stuck: use `run`/`walk`, `toss`, moving holds.
+- Straight-line knockbacks read as fake: use `toss()` (arc, tumble, bounce, skid) and `getup()`.
+- `sheet()` must render with the time stretch off (it sets `frame_map_new = 1`), or frame numbers shift.
+
 ## Honesty
 - You see stills, not motion, and you cannot hear. Say which parts were checked and how.
 - Asset downloads need a permission the user grants; say what it is for and use it for nothing else.

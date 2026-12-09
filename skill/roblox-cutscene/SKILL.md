@@ -62,7 +62,9 @@ Copy `film_fight_example.py` to `film_<name>.py` and rewrite its two functions:
 
 - `build_env()` - sky, sun, ground, set pieces. Keep it simple and dark enough that effects read.
 - `build_film(A, B, ...)` - the storyboard. Work beat by beat, each beat in this order:
-  1. **Blocking**: `move(rig, frame, pos, yaw)` and `pose(rig, frame, 'name', **overrides)`.
+  1. **Blocking**: `move(rig, frame, pos, yaw)` and `pose(rig, frame, 'name', **overrides)`. Ground travel
+     gets a cycle (`run`, `walk`); anything knocked back is a thrown body (`toss`, then `getup`). A
+     character sliding in one pose or flying in a straight line is what users call "choppy".
   2. **Camera**: `cam(frame, pos, look, lens, cut=True)` for the first key of a shot, a second
      `cam(...)` later so the shot is always moving; `shake(f0, f1, amount)` on hits.
   3. **Effects**: build each ability from the kit's pieces (table below).
@@ -98,9 +100,9 @@ python scripts/build.py --film film_<name> --assets assets --out out/Film.blend 
 W=480 COLS=4 python scripts/sheet.py -- out/Film.blend out/sheet.jpg 20 80 150 ...
 ```
 
-`build.py` ends with the polish passes (`settle`, `breathe`, `handheld`, `focus`, `look`): follow-through
-on snappy poses, life in held poses, a hand-held drift, depth of field from the camera keys, motion
-blur and bloom. Leave them on.
+`build.py` ends with the polish passes (`unstep`, `settle`, `breathe`, `handheld`, `focus`, `look`): no
+stepped poses, follow-through and moving holds, breathing and weight shift, a hand-held drift, depth
+of field from the camera keys, motion blur and bloom. Leave them on.
 
 Look at a contact sheet for every beat before going further. The usual problems are a camera
 blocked by a prop, dust or the other fighter; an effect covering the face; a close-up that is too
@@ -112,8 +114,10 @@ tight; a character facing away. Fix in the film module and rebuild - a build tak
 2. `exec(bpy.data.texts['remote.py'].as_string())` - the helpers travel inside the file.
 3. `bpy.app.driver_namespace['sheet']([...frames], 'check.jpg')` and look at the real EEVEE frames
    (bloom, blur and focus only show properly here).
-4. `bpy.app.driver_namespace['render_start']()` - renders MP4 parts on a timer; poll
-   `render_status()`. Expect about 1-2 s per frame at 1080p with a few thousand effect objects.
+4. `bpy.app.driver_namespace['render_start'](step=30, fps=60, stretch=2)` - renders MP4 parts on a
+   timer at 60 fps (two output frames per film frame; this is the default to offer, because 30 fps
+   action reads as choppy); poll `render_status()`. Expect about 1-2 s per output frame at 1080p
+   with a few thousand effect objects. Plain `render_start()` is 30 fps and half the time.
 5. Fixing one shot later: rebuild, reopen, `render_start(first=241, last=300)` for just those parts.
 
 If Blender stops answering, it is closed or busy: tell the user and carry on with sound meanwhile.
@@ -123,7 +127,7 @@ If Blender stops answering, it is closed or busy: tell the user and carry on wit
 - Write the cue list in a copy of `sfx_fight_example.py`: `put(sound, frame, gain, pan)`. Every cue
   is on a film frame, so it stays in sync. Layer each big moment: a riser into it, the hit, a sub
   drop under it, a tail. Leave a beat of near-silence before the biggest one. See `references/sound.md`.
-- `python scripts/post.py --chunks chunks/ --audio out/sfx.wav --out film.mp4 --bars 80-90,233-275 --impact 80,263`
+- `python scripts/post.py --chunks chunks/ --audio out/sfx.wav --out film.mp4 --fps 60 --stretch 2 --bars 80-90,233-275 --impact 80,263`
   joins the parts, slides letterbox bars in over freeze frames and slow motion, and turns the two
   frames before each impact into a black-and-white flicker.
 - You cannot hear the result. Say so, and ask the user to listen once.
@@ -141,7 +145,8 @@ These came from studying a professional Roblox cutscene (`references/lessons-fro
 1. **No shot is locked off.** Every shot has a slow push, drift or orbit, plus hand-held noise.
 2. **Hold shots longer than feels safe** (1.5-4 s) and cut on action; fast cutting is for the hit itself.
 3. **Get close.** Faces, hands, feet, the object that matters. Blur the background on close-ups.
-4. **Nobody is ever a statue.** Breathing, weight shifts, a head that leads the body, overshoot and settle.
+4. **Nobody is ever a statue, and nothing slides.** Breathing, weight shifts, overshoot and settle;
+   feet that step when the body travels; bodies that fly on arcs, tumble, bounce, skid and get up.
 5. **Show the reaction.** After a big effect, cut to who is watching, lit by its colour.
 6. **One impact frame** (black-and-white flicker) and a flash say "hit" better than more particles.
 7. **Effects are light, not stickers**: glow, bloom, a coloured light on the characters, embers that fall.

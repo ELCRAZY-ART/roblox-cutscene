@@ -2,7 +2,7 @@
 (no samples, nothing to license). Output: out/sfx.wav, 44.1 kHz stereo, exactly as long as the film.
 
 How to reuse it: keep the building blocks (whoosh, punch, boom, charge, hum, zap, crackle, rumble, heart,
-taiko, riser, subdrop, pad, shimmer), delete the cue list under "the film" and write your own with
+taiko, riser, subdrop, pad, shimmer, step), delete the cue list under "the film" and write your own with
 put(sound, frame, gain, pan). Frames are the Blender timeline frames, so sound and picture stay locked."""
 import os; os.makedirs('out', exist_ok=True)
 import numpy as np
@@ -131,7 +131,7 @@ put(whoosh(0.18, 500, 2600), 93, 0.6, -0.3); put(punch(1.0, 120), 95, 0.95, 0.2)
 put(whoosh(0.18, 500, 2600), 101, 0.6, 0.3); put(punch(1.0, 100), 103, 0.95, -0.2)
 put(whoosh(0.22, 400, 3000), 108, 0.8); put(punch(1.3, 85, 0.4), 110, 1.0); put(boom(0.9, 100, 40, 0.7), 110, 0.7)
 put(whoosh(0.5, 2400, 500), 111, 0.6, 0.6)
-put(thud(0.9), 124, 0.8, 0.6); put(lp(noise(0.5), 1200) * env(0.5, 0.01, curve=4) * 0.4, 124, 0.7, 0.6)
+put(thud(0.9), 121, 0.8, 0.6); put(lp(noise(0.5), 1200) * env(0.5, 0.01, curve=4) * 0.4, 121, 0.7, 0.6)      # lands from the flip, skids
 
 # 3. gold beam against Blue
 put(charge(fr(31), 110, 700, 1.0, 1.2), 136, 0.75, 0.5)
@@ -155,7 +155,7 @@ put(fade(hum(fr(12), 38, 1.0, 2, 0.1), 0.01, 0.03), 264, 0.8)
 put(boom(1.8, 130, 30, 1.2), 276, 1.0); put(punch(1.4, 80, 0.5), 276, 1.0); put(whoosh(0.5, 3000, 400), 277, 0.8, 0.5)
 put(boom(1.1, 140, 45), 286, 0.9, 0.5)
 put(bp(noise(1.2), 200, 3000) * env(1.2, 0.01, curve=3.5) * (rng.random(int(SR * 1.2)) > 0.3) * 0.6, 286, 0.8, 0.5)   # stone breaking
-put(thud(1.0), 296, 0.8, 0.6); put(thud(0.7), 302, 0.6, 0.6)
+put(thud(1.0), 288, 0.9, 0.6); put(thud(0.7), 293, 0.6, 0.6); put(lp(noise(0.45), 900) * env(0.45, 0.01, curve=4) * 0.4, 293, 0.6, 0.6)
 put(fade(rumble(fr(26), 0.6, 70), 0.1, 0.5), 300, 0.5)
 
 # 5. Red
@@ -165,7 +165,7 @@ put(fade(hum(fr(18), 370, 0.5, 13, 0.3), 0.05, 0.03), 345, 0.5, -0.3)
 put(sweep(0.18, 2400, 300, 'saw') * env(0.18, 0.001, curve=5) * 0.5, 363, 0.9); put(whoosh(0.15, 800, 4000), 363, 0.8)
 put(boom(1.7, 150, 30, 1.2), 366, 1.0, 0.2); put(ring(0.8, 2600, 0.6), 366, 0.6)
 put(whoosh(0.7, 2600, 300), 368, 0.6, 0.7)
-put(thud(1.0), 391, 0.8, 0.6); put(lp(noise(0.6), 1000) * env(0.6, 0.01, curve=4) * 0.4, 391, 0.7, 0.6)
+put(thud(1.0), 386, 0.8, 0.6); put(thud(0.6), 394, 0.6, 0.6); put(lp(noise(0.6), 1000) * env(0.6, 0.01, curve=4) * 0.4, 394, 0.7, 0.6)
 
 # 6. Hollow Purple
 put(charge(fr(120), 70, 420, 1.0, 0.8), 416, 0.75, 0.6)                      # the gold orb in the distance
@@ -251,6 +251,21 @@ put(riser(fr(6), 0.5, 800, 7000), 239, 0.6); put(taiko(1.0, 55, 0.8), 245, 0.8);
 put(shimmer(fr(40), 1900), 162, 0.5, -0.5); put(shimmer(fr(20), 2600), 344, 0.5, -0.3)
 put(shimmer(fr(60), 1700), 426, 0.45, -0.6); put(shimmer(fr(60), 2300), 427, 0.45, 0.6); put(shimmer(fr(45), 1300), 490, 0.5)
 put(shimmer(fr(70), 1100), 646, 0.45)
+
+
+# ------------------------------------------------------------------ v3: feet. Runs, walks, hops and landings are heard
+def step(g=1.0, heavy=False):
+    d = 0.11 if not heavy else 0.16
+    x = lp(noise(d), 700 if heavy else 1100) * env(d, 0.001, curve=7) * 1.1 + sweep(d, 120, 55) * env(d, 0.001, curve=8) * (0.9 if heavy else 0.5)
+    return np.tanh(x) * 0.6 * g
+for i, f in enumerate(np.arange(64, 77, 4.5)):                       # both fighters sprint in
+    put(step(0.9), int(f), 0.55, -0.6); put(step(0.9), int(f) + 2, 0.55, 0.6)
+for i, f in enumerate(np.arange(335, 364, 4.5)): put(step(0.9), int(f), 0.5, 0.7 - i * 0.12)      # the long run-in, getting closer
+for i, f in enumerate(np.arange(292, 328, 6.5)): put(step(0.6), int(f), 0.35, -0.4)                # A walks up
+put(step(1.0, True), 120, 0.6, -0.3); put(step(1.0, True), 128, 0.6, -0.5); put(whoosh(0.2, 300, 1500), 113, 0.4, -0.3); put(whoosh(0.2, 300, 1500), 121, 0.4, -0.4)   # two hops back
+put(whoosh(0.35, 500, 2600), 111, 0.5, 0.5)                          # the flip
+put(whoosh(0.4, 700, 300), 312, 0.3, 0.6); put(step(0.8, True), 322, 0.4, 0.6)                     # getting back up
+put(thud(0.8), 608, 0.6, 0.6); put(whoosh(1.2, 200, 900), 622, 0.35, 0.6)                          # knocked flat, then lifting off
 
 # ------------------------------------------------------------------ master
 # near-silence just before the nuke (752-764) and fade to black at the end

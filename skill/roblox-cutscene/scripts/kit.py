@@ -272,13 +272,84 @@ def move(rig, f, pos=None, yaw=None, interp=None, tilt=None):
         m.keys(a, 'rotation_euler', [(f, tuple(e), interp)] if interp else [(f, tuple(e))])
 
 def jitter(rig, f0, f1, amp0, amp1=None, seed=1):
-    """Body shake on ones (added to the rig's delta location so it does not fight move())."""
-    rng = random.Random(seed); a = rig.arm; seq = [(f0 - 1, (0, 0, 0), 'CONSTANT')]
-    for f in range(f0, f1):
-        t = (f - f0) / max(f1 - f0 - 1, 1); amp = amp0 + ((amp1 if amp1 is not None else amp0) - amp0) * t
-        seq.append((f, (rng.uniform(-amp, amp), rng.uniform(-amp, amp), rng.uniform(-amp, amp) * 0.5), 'CONSTANT'))
-    seq.append((f1, (0, 0, 0), 'CONSTANT'))
-    m.keys(a, 'delta_location', seq)
+    """A tremble (straining, charging) between f0 and f1. It is smooth noise that fades in and out,
+    layered on the rig's delta location, so it never fights move() and never steps."""
+    rng = random.Random(seed); a = rig.arm
+    amp = (amp0 + (amp1 if amp1 is not None else amp0)) * 0.5 * 1.6
+    if not getattr(rig, '_delta', False):
+        m.keys(a, 'delta_location', [(1, (0.0, 0.0, 0.0))]); rig._delta = True
+    for fc in m.fcurves(a):
+        if fc.data_path != 'delta_location': continue
+        md = fc.modifiers.new('NOISE'); md.strength = amp * (0.5 if fc.array_index == 2 else 1.0); md.scale = rng.uniform(2.2, 3.4)
+        md.phase = rng.uniform(0, 500); md.blend_type = 'ADD'
+        md.use_restricted_range = True; md.frame_start = f0; md.frame_end = f1
+        md.blend_in = min(6, (f1 - f0) / 3); md.blend_out = min(6, (f1 - f0) / 3)
+
+# ------------------------------------------------------------------ locomotion and bodies in the air
+def run(rig, f0, f1, period=10, lean=30, amp=0.75, arms=0.7, step=2):
+    """A run cycle on the spot from f0 to f1 (pair it with move() for the travel). Legs and arms swing
+    in opposition, the hips bob twice per cycle, the shoulders twist against the legs.
+    period = frames per full cycle. About 6 studs are covered per cycle at amp 0.75."""
+    for f in list(range(f0, f1, step)) + [f1]:
+        ph = (f - f0) / period * math.tau; s, c = math.sin(ph), math.cos(ph)
+        pose(rig, f, 'idle', torso=(lean, 0, 9 * s), head=(-lean * 0.7, 0, -7 * s),
+             rl=(-0.05, -amp * s, -1 + 0.45 * max(-c, 0)), ll=(0.05, amp * s, -1 + 0.45 * max(c, 0)),
+             ra=(-0.18, arms * s, -0.7), la=(0.18, -arms * s, -0.7),
+             root=(0, 0, -0.16 + 0.16 * abs(c)))
+
+def walk(rig, f0, f1, period=16, step=2):
+    """A walk cycle on the spot (about 3 studs per cycle)."""
+    run(rig, f0, f1, period=period, lean=5, amp=0.4, arms=0.28, step=step)
+
+_HALF = 2.5      # half the height of an R6 figure: the point a thrown body turns about
+
+def _body_key(rig, f, xy, air, th, yaw, interp=None):
+    """Key the rig as a rigid body: lowest point `air` studs above the ground at xy, pitched th radians
+    (negative = falling backwards) about its middle. Keeps it from sinking into the floor when it lies down."""
+    cw = air + _HALF * abs(math.cos(th)) + 0.6 * abs(math.sin(th))
+    R = Euler((th, 0.0, yaw), 'XYZ').to_matrix()
+    loc = Vector((xy[0], xy[1], cw)) - R @ Vector((0, 0, _HALF))
+    m.keys(rig.arm, 'location', [(f, tuple(loc), interp)] if interp else [(f, tuple(loc))])
+    m.keys(rig.arm, 'rotation_euler', [(f, (th, 0.0, yaw), interp)] if interp else [(f, (th, 0.0, yaw))])
+    rig.th = th; rig.xy = (xy[0], xy[1]); rig.yaw_r = yaw
+
+def toss(rig, f0, f1, p0, p1, height=3.0, flips=0.0, yaw=None, bounce=0.25, skid=0.0, skid_frames=10, step=1):
+    """Throw a rig from p0 to p1 on a real arc (frames f0..f1): a parabola `height` studs high, with
+    `flips` backward turns about its middle (0.25 lands flat on its back, 1.0 lands on its feet;
+    negative flips go forward). Then a small bounce and a skid of `skid` studs that eases to a stop.
+    Returns the frame where it comes to rest. Use getup() afterwards if it ended lying down."""
+    p0 = Vector(p0); p1 = Vector(p1); n = max(f1 - f0, 1)
+    yaw_r = math.radians(yaw) if yaw is not None else rig.arm.rotation_euler[2]
+    th0 = getattr(rig, 'th', 0.0) if abs(getattr(rig, 'th', 0.0)) > 1e-4 else 0.0
+    d = Vector((p1.x - p0.x, p1.y - p0.y, 0.0)); dirn = d.normalized() if d.length > 1e-6 else Vector((1, 0, 0))
+    for f in list(range(f0, f1, step)) + [f1]:
+        t = (f - f0) / n; p = p0.lerp(p1, t)
+        air = p0.z + (p1.z - p0.z) * t + 4.0 * height * t * (1 - t)
+        _body_key(rig, f, (p.x, p.y), air, th0 - flips * math.tau * t, yaw_r, 'LINEAR' if 0 < t < 1 else None)
+    th1 = th0 - flips * math.tau; f = f1; pos = Vector((p1.x, p1.y, 0.0))
+    if bounce > 0 and skid > 0:
+        nb = max(4, int(round(n * 0.4))); hop = dirn * skid * 0.4
+        for k_ in range(1, nb + 1):
+            t = k_ / nb; q = pos + hop * t
+            _body_key(rig, f + k_, (q.x, q.y), 4.0 * height * bounce * t * (1 - t), th1, yaw_r, 'LINEAR')
+        f += nb; pos = pos + hop; skid *= 0.6
+    if skid > 0:
+        _body_key(rig, f, (pos.x, pos.y), 0.0, th1, yaw_r, 'CUBIC_OUT')
+        pos = pos + dirn * skid; f += skid_frames
+        _body_key(rig, f, (pos.x, pos.y), 0.0, th1, yaw_r)
+    rig.rest = f
+    return f
+
+def getup(rig, f0, f1, pos=None, air=0.0, step=1):
+    """Bring a rig that is lying or tumbling back upright between f0 and f1 (optionally moving to pos,
+    optionally ending `air` studs up, for a rig that floats up off the ground)."""
+    th0 = getattr(rig, 'th', 0.0); th1 = round(th0 / math.tau) * math.tau
+    x0, y0 = getattr(rig, 'xy', (rig.arm.location.x, rig.arm.location.y)); yaw_r = getattr(rig, 'yaw_r', rig.arm.rotation_euler[2])
+    x1, y1 = (pos[0], pos[1]) if pos is not None else (x0, y0)
+    n = max(f1 - f0, 1)
+    for f in list(range(f0, f1, step)) + [f1]:
+        t = (f - f0) / n; e = t * t * (3 - 2 * t)
+        _body_key(rig, f, (x0 + (x1 - x0) * e, y0 + (y1 - y0) * e), air * e, th0 + (th1 - th0) * e, yaw_r)
 
 def vanish(rig, f_on_until, f_gone):
     """Hide a rig's meshes from frame f_gone (constant)."""
@@ -596,22 +667,47 @@ def _bone_curves(arm, bname, prop='rotation_quaternion'):
         if fc.data_path == path: out[fc.array_index] = fc
     return out
 
-def settle(rig, bones=('Torso', 'Head', 'Right Arm', 'Left Arm'), over=0.16, frames=4, fast=6, hold=7, min_deg=14.0):
-    """Follow-through for snappy poses. Wherever a bone arrives quickly at a pose and then holds it,
-    the arrival is pushed past the pose and eased back over a few frames (overshoot and settle)."""
+def unstep(rig):
+    """Turn every stepped (CONSTANT) key on the rig's bones and on its travel into a smooth one.
+    A held pose then eases into the next instead of freezing and snapping."""
+    n = 0
+    for fc in m.fcurves(rig.arm):
+        if fc.data_path.startswith('pose.bones') or fc.data_path in ('location', 'rotation_euler'):
+            for kp in fc.keyframe_points:
+                if kp.interpolation == 'CONSTANT': kp.interpolation = 'BEZIER'; n += 1
+            fc.update()
+    return n
+
+def settle(rig, bones=('Torso', 'Head', 'Right Arm', 'Left Arm', 'Right Leg', 'Left Leg'), over=0.16, frames=5, fast=6, hold=7, min_deg=14.0, drift=0.08):
+    """Follow-through. (1) Moving holds: where a pose is held for 10+ frames, the end of the hold is
+    pushed a little further along the way the bone was already going, so it keeps creeping instead of
+    stopping dead. (2) Overshoot: where a bone arrives fast and then holds, the arrival goes past the
+    pose and eases back over a few frames."""
     n = 0
     for bname in bones:
         fcs = _bone_curves(rig.arm, bname)
         if len(fcs) < 4: continue
         fr = [round(kp.co[0]) for kp in fcs[0].keyframe_points]
         Q = [Quaternion([fcs[c].keyframe_points[i].co[1] for c in range(4)]) for i in range(len(fr))]
+        def delta(i):
+            d = Q[i] @ Q[i - 1].inverted()
+            if d.w < 0: d.negate()
+            return d, 2 * math.acos(max(-1.0, min(1.0, d.w)))
+        # moving holds
+        for i in range(1, len(fr) - 1):
+            if fr[i + 1] - fr[i] < 10 or Q[i].rotation_difference(Q[i + 1]).angle > 0.02: continue
+            d, ang = delta(i)
+            if ang < 0.05 or d.axis.length < 1e-6: continue
+            qd = Quaternion(d.axis, min(ang * drift, 0.14)) @ Q[i + 1]
+            if qd.dot(Q[i + 1]) < 0: qd.negate()
+            for c in range(4): fcs[c].keyframe_points[i + 1].co[1] = qd[c]
+            Q[i + 1] = qd; n += 1
+        # overshoot and settle
         add = []
         for i in range(1, len(fr)):
             nxt = fr[i + 1] if i + 1 < len(fr) else 10 ** 9
             if fr[i] - fr[i - 1] > fast or nxt - fr[i] < hold: continue
-            d = Q[i] @ Q[i - 1].inverted()
-            if d.w < 0: d.negate()
-            ang = 2 * math.acos(max(-1.0, min(1.0, d.w)))
+            d, ang = delta(i)
             if math.degrees(ang) < min_deg or d.axis.length < 1e-6: continue
             qo = Quaternion(d.axis, ang * over) @ Q[i]
             if qo.dot(Q[i]) < 0: qo.negate()
@@ -625,16 +721,17 @@ def settle(rig, bones=('Torso', 'Head', 'Right Arm', 'Left Arm'), over=0.16, fra
         for fc in fcs.values(): fc.update()
     return n
 
-def breathe(rig, strength=0.012, scale=34.0, seed=1):
+def breathe(rig, strength=0.028, scale=38.0, seed=1):
     """Nobody stands perfectly still: slow noise on the upper body, a small rise and fall of the root."""
     rng = random.Random(seed)
-    for bname, k in (('Torso', 1.0), ('Head', 1.3), ('Right Arm', 1.6), ('Left Arm', 1.6)):
+    for bname, k in (('Torso', 1.0), ('Head', 1.4), ('Right Arm', 1.8), ('Left Arm', 1.8), ('Right Leg', 0.35), ('Left Leg', 0.35)):
         for c, fc in _bone_curves(rig.arm, bname).items():
             if c == 0: continue
             md = fc.modifiers.new('NOISE'); md.strength = strength * k; md.scale = scale * rng.uniform(0.8, 1.3); md.phase = rng.uniform(0, 500); md.blend_type = 'ADD'
     for c, fc in _bone_curves(rig.arm, 'HumanoidRootPart', 'location').items():
-        if c == 1:      # bone Y is up for these bones
-            md = fc.modifiers.new('NOISE'); md.strength = 0.035; md.scale = 26.0; md.phase = rng.uniform(0, 500); md.blend_type = 'ADD'
+        md = fc.modifiers.new('NOISE'); md.blend_type = 'ADD'; md.phase = rng.uniform(0, 500)
+        if c == 1: md.strength = 0.07; md.scale = 30.0      # bone Y is up: breathing
+        else: md.strength = 0.06; md.scale = 70.0            # slow weight shift
 
 def handheld(strength=0.004, scale=24.0, seed=5):
     """A hand-held drift on the camera so no shot is locked off."""
@@ -660,7 +757,7 @@ def focus(close=(0.0, 9.0), fstop_close=0.6, fstop_far=11.0):
             for path in ('dof.focus_distance', 'dof.aperture_fstop'): m._post(cd, path, -1, {f: it})
         prev = f
 
-def look(blur=True, shutter=0.35, bloom=True, threshold=0.82, strength=0.55, size=0.45, samples=16):
+def look(blur=True, shutter=0.5, bloom=True, threshold=0.82, strength=0.55, size=0.45, samples=16):
     """Render look: motion blur and a bloom pass in the compositor."""
     sc = bpy.context.scene
     sc.eevee.taa_render_samples = samples

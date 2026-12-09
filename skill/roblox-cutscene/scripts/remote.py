@@ -4,6 +4,7 @@
 # It puts three functions in bpy.app.driver_namespace so later MCP calls can use them:
 #     sheet(frames, name)      render chosen frames small and tile them into one JPEG to look at
 #     render_start(step=15)    render the whole film as numbered MP4 parts, a few frames per timer tick
+#                              (render_start(step=30, fps=60, stretch=2) for 60 fps)
 #     render_status()          how far the render is
 # The render runs on a timer, so the MCP call returns at once and never times out.
 import bpy, os, time
@@ -31,7 +32,7 @@ def sheet(frames, name='sheet.jpg', cols=4, w=640):
     sc = bpy.context.scene; h = w * 9 // 16
     d = os.path.join(os.path.dirname(bpy.data.filepath), 'check'); os.makedirs(d, exist_ok=True)
     keep = (sc.render.resolution_x, sc.render.resolution_y, sc.render.filepath)
-    _still(sc, w, h)
+    _still(sc, w, h); sc.render.frame_map_new = 1
     rows = (len(frames) + cols - 1) // cols
     big = np.zeros((rows * h, cols * w, 4), np.float32); big[..., 3] = 1
     tmp = os.path.join(d, '_tmp.jpg')
@@ -47,9 +48,13 @@ def sheet(frames, name='sheet.jpg', cols=4, w=640):
     sc.render.resolution_x, sc.render.resolution_y, sc.render.filepath = keep
     return p
 
-def render_start(step=15, res=(1920, 1080), fps=30, folder='chunks', first=None, last=None):
-    """Start rendering frames first..last as <blend folder>/<folder>/part_FFFF-FFFF.mp4, `step` frames per part."""
+def render_start(step=15, res=(1920, 1080), fps=30, folder='chunks', first=None, last=None, stretch=1):
+    """Start rendering as <blend folder>/<folder>/part_FFFF-FFFF.mp4, `step` output frames per part.
+    stretch=2 with fps=60 renders every film frame as two output frames (Blender's time stretching):
+    the same film, twice as smooth. first/last are then OUTPUT frames (film frame * stretch)."""
     sc = bpy.context.scene
+    sc.render.frame_map_old = 1; sc.render.frame_map_new = stretch
+    if stretch != 1 and last is None: last = sc.frame_end * stretch
     d = os.path.join(os.path.dirname(bpy.data.filepath), folder); os.makedirs(d, exist_ok=True)
     _video(sc, res[0], res[1], fps)
     st = {'next': first or sc.frame_start, 'end': last or sc.frame_end, 'step': step, 'done': [], 't0': time.time(),
@@ -59,7 +64,7 @@ def render_start(step=15, res=(1920, 1080), fps=30, folder='chunks', first=None,
         st = NS['film_render']; sc = bpy.context.scene
         if st['next'] > st['end']:
             st['finished'] = True; st['secs'] = round(time.time() - st['t0'], 1)
-            sc.frame_start, sc.frame_end = st['range']
+            sc.frame_start, sc.frame_end = st['range']; sc.render.frame_map_new = 1
             return None
         try:
             a = st['next']; b = min(a + st['step'] - 1, st['end'])

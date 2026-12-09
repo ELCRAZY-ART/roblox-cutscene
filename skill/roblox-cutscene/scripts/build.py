@@ -32,8 +32,8 @@ for tag in a.rigs.split(','):
     if os.path.exists(os.path.join(a.assets, tag + '_head.mesh')): avatar.dress(r)
     rigs.append(r)
 film.build_film(*rigs)
-if not a.no_polish:      # follow-through, life in held poses, hand-held camera, focus, motion blur, bloom
-    print('settled', [kit.settle(r) for r in rigs])
+if not a.no_polish:      # no stepped poses, follow-through and moving holds, breathing, hand-held camera, focus, motion blur, bloom
+    print('unstepped', [kit.unstep(r) for r in rigs], 'settled', [kit.settle(r) for r in rigs])
     for i, r in enumerate(rigs): kit.breathe(r, seed=i + 1)
     kit.handheld(); kit.focus(); kit.look()
 for name in ('fxh.py', 'kit.py', 'avatar.py', a.film + '.py', 'remote.py'):      # the scripts travel inside the .blend

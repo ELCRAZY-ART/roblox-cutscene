@@ -28,10 +28,38 @@ frames, freezes), `'QUAD_IN'` accelerates into the next pose (wind-ups), `'EXPO_
   the biggest move of the beat.
 - **Travel**: launch with `'EXPO_OUT'`, land with a `kneel`, dust `puffs`, a ground ring.
 
+## Motion with weight (do this, or it looks choppy and stuck)
+Users notice three things at once: characters **sliding** in one pose, characters **frozen** in a
+held pose, and bodies that move in **straight lines**. Fix all three in the storyboard:
+
+- **Travel on the ground is a cycle.** `run(rig, f0, f1, period=9, lean=34)` or `walk(rig, f0, f1, period=13)`
+  between the two `move()` keys. A run covers about 6 studs per cycle, a walk about 3: pick `period`
+  so the feet do not skate (`frames * 6 / distance` for a run).
+- **Anything knocked back is a thrown body.** `toss(rig, f0, f1, p0, p1, height, flips, yaw, bounce, skid)`
+  keys a real parabola, turns the body about its middle (`flips=1.0` back flip onto the feet,
+  `0.25` flat on the back), then a small bounce and a skid that eases to a stop. It returns the
+  frame where the body comes to rest. Key a tuck pose mid-air and a deep `kneel` on landing.
+- **Lying down is followed by getting up.** `getup(rig, f0, f1)` rotates the body upright again;
+  with `pos=` and `air=` it also lifts it (a fighter floating up off the ground).
+- **Dodges and retreats are hops**: `toss(..., height=1.2, flips=0, bounce=0, skid=0)` with a crouch
+  pose at take-off and landing.
+- **Trembling is `jitter()`**: smooth noise that fades in and out, not a per-frame shake.
+- **Never leave a pose alone for more than about a second.** Key a second version of it (lean
+  further, arms straining) so it travels through the hold. The polish passes add the rest.
+- **Render at 60 fps** (`render_start(step=30, fps=60, stretch=2)`): every film frame becomes two
+  output frames, and all the smooth curves above are sampled twice as finely.
+
+Add dust (`puffs`, a ground `loop` ring) at every take-off, landing and skid, small and to the
+side of the body so it does not hide it, and a footstep or thud in the sound track on the same frame.
+
 ## The polish passes (run by build.py)
+- `unstep(rig)` - turns every stepped (`'CONSTANT'`) pose and travel key into a smooth one, so a
+  held pose eases into the next instead of freezing and snapping. (`'CONSTANT'` is still useful
+  while blocking; this pass removes the steps at the end.)
 - `settle(rig)` - wherever a bone reaches a pose fast and then holds, it overshoots by ~16% and eases
-  back over 4 frames. This is most of the difference between robotic and alive.
-- `breathe(rig)` - slow noise on torso, head and arms, a small rise and fall of the hips.
+  back over 5 frames; and a pose held for 10+ frames keeps creeping a little further the way it was
+  already going (a moving hold). This is most of the difference between robotic and alive.
+- `breathe(rig)` - slow noise on torso, head, arms and (slightly) legs, a rise and fall of the hips and a slow weight shift.
 - Motion blur (`look()`) smooths every fast move and every camera shake.
 
 Check poses on a contact sheet from the film camera, not from a free view: a pose only has to read

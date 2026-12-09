@@ -24,9 +24,10 @@ renders it. That is why a bad shot is quick to fix: change one line, rebuild, re
    Studio; the files are downloaded and rebuilt on an R6 rig in Blender.
 2. **Film** - blocking (`move`, `pose`), camera (`cam`, `shake`), effects (`orb`, `beam`, `vortex`,
    `blast`, `sparks`, ...), lights and overlays, beat by beat.
-3. **Polish** - follow-through on snappy poses, breathing, hand-held camera, depth of field,
-   motion blur and bloom are added automatically.
-4. **Render** - in your Blender through the Blender connector, in parts, on a timer.
+3. **Motion and polish** - run and walk cycles, bodies thrown on real arcs that tumble, bounce,
+   skid and get up, follow-through and moving holds, breathing, hand-held camera, depth of field,
+   motion blur and bloom.
+4. **Render** - in your Blender through the Blender connector, in parts, on a timer, at 60 fps.
 5. **Sound and finish** - a synthesized track locked to the frames, letterbox bars on freeze
    frames and slow motion, black-and-white impact frames, one MP4.
 
@@ -69,7 +70,7 @@ Say how long, who is in it, what happens and how it ends. Everything else has a 
 ## What you get
 
 - `Film.blend` - the scene, with the scripts stored inside it, ready to re-render
-- `film.mp4` - 1080p, 30 fps, with sound
+- `film.mp4` - 1080p, 60 fps, with sound
 - the film script (`film_<name>.py`) - the storyboard you can ask Claude to change
 
 ## Limits, honestly
@@ -78,8 +79,8 @@ Say how long, who is in it, what happens and how it ends. Everything else has a 
 - **Sound is synthesized**, not recorded. It is a stylised track of whooshes, hits, hums, drums and
   rumbles. Claude cannot hear it; listen once and say what to change.
 - **Claude checks stills, not motion.** It looks at contact sheets of the rendered frames.
-- Render speed depends on how many effect objects are on screen: about 1-2 seconds per 1080p frame
-  for a film as busy as the example.
+- Render speed depends on how many effect objects are on screen: about 1 second per 1080p frame for
+  a film as busy as the example, so a 30 second film at 60 fps takes around half an hour.
 - Avatar meshes and textures belong to their creators. They are used to render your film; they are
   not included in this repository and should not be re-published.
 
